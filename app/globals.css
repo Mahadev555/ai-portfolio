@@ -266,8 +266,8 @@ a { color: inherit; text-decoration: none; }
 .personal-projects-link { justify-self: start; margin-top: 8px; }
 .personal-project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
 .personal-project-card { overflow: hidden; border: 1px solid #292f39; border-radius: 7px; background: #0f1217; }
-.personal-project-cover { display: grid; place-items: center; height: 180px; overflow: hidden; border-bottom: 1px solid #292f39; background: #111419; }
-.personal-project-cover img { display: block; width: min(80%, 320px); height: auto; max-height: calc(100% - 24px); border: 1px solid #292f39; border-radius: 5px; background: #0b0d10; object-fit: contain; transition: transform .3s ease; }
+.personal-project-cover { display: grid; place-items: center; height: 260px; overflow: hidden; padding: 12px; border-bottom: 1px solid #292f39; background: #111419; }
+.personal-project-cover img { display: block; width: 100%; max-width: 720px; height: 100%; max-height: 236px; border: 1px solid #292f39; border-radius: 5px; background: #0b0d10; object-fit: contain; transition: transform .3s ease; }
 .personal-project-card:hover .personal-project-cover img { transform: scale(1.025); }
 .personal-project-copy { padding: 14px; }
 .personal-project-copy h2 { margin: 0; color: #e3e7ed; font-size: 14px; font-weight: 600; }
@@ -559,7 +559,7 @@ a { color: inherit; text-decoration: none; }
   .career-bullets { font-size: 10px; }
   .skill-groups { grid-template-columns: 1fr; }
   .personal-project-grid { grid-template-columns: 1fr; }
-  .personal-project-cover { height: 170px; }
+  .personal-project-cover { height: 210px; }
   .contact-layout { grid-template-columns: 1fr; }
   .bottom-panels { display: block; height: 125px; flex: 0 0 125px; }
   .status-right { gap: 7px; }
