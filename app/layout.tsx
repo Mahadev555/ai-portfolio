@@ -16,9 +16,9 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/portfolio-preview.png",
-        width: 1200,
-        height: 630,
+        url: "/portfolio-preview2.png",
+        width: 1917,
+        height: 867,
         alt: "Mahadev Manerikar AI Engineer portfolio",
       },
     ],
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     title: "Mahadev Manerikar | AI Engineer",
     description:
       "Production AI, agent orchestration, and backend systems built for real-world impact.",
-    images: ["/portfolio-preview.png"],
+    images: ["/portfolio-preview2.png"],
   },
 };
 

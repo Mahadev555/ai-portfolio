@@ -768,7 +768,7 @@ export default function Portfolio() {
         <button className={activeView === "skills" ? "selected" : ""} onClick={() => navigate("skills")} aria-label="Extensions — Skills" title="Extensions"><Blocks size={20} strokeWidth={1.6} /></button>
         <button className="push-bottom" onClick={() => navigate("contact")} aria-label="Accounts — Contact" title="Accounts"><UserRound size={20} strokeWidth={1.6} /></button>
         <button className="activity-profile" onClick={() => navigate("home")} aria-label="Home">
-          <Image src="/mahadev-manerikar.png" alt="" fill sizes="24px" />
+          <Image src="/me-ai1.png" alt="" fill sizes="24px" />
         </button>
         <button onClick={() => setPaletteOpen(true)} aria-label="Settings and commands"><Settings size={18} /></button>
       </nav>
@@ -831,7 +831,7 @@ export default function Portfolio() {
             <section id="home" className="page-section">
               <section className="hero">
                 <div className="hero-portrait">
-                  <Image src="/mahadev-manerikar.png" alt="Mahadev Manerikar" fill priority sizes="(max-width: 560px) 110px, (max-width: 900px) 180px, 320px" />
+                  <Image src="/me-ai1.png" alt="Illustrated portrait of Mahadev Manerikar" fill priority sizes="(max-width: 560px) 110px, (max-width: 900px) 180px, 320px" />
                 </div>
                 <div className="hero-content">
                   <p className="eyebrow">AI Engineer&nbsp; | &nbsp;Backend-focused developer</p>
