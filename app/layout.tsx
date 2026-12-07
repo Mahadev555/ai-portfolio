@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   title: "Mahadev Manerikar | AI Engineer",
   description:
     "AI Engineer building production-grade multi-agent orchestration and RAG systems on Azure.",
+  alternates: {
+    canonical: "/",
+  },
   icons: {
     icon: "/mahadev-manerikar.png",
   },
@@ -14,6 +17,7 @@ export const metadata: Metadata = {
     description:
       "Production AI, agent orchestration, and backend systems built for real-world impact.",
     type: "website",
+    url: "https://mahadev-ai.in/",
     images: [
       {
         url: "/portfolio-preview2.png",
