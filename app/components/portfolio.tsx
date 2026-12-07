@@ -172,8 +172,8 @@ const personalProjects = [
   {
     title: "agno-agents-hub",
     subtitle: "Agent Orchestration Platform",
-    image: "https://opengraph.githubassets.com/dfe72cd25895ad9c62fa87b1970135f6a02bb01f3a8d0766bcb00201a8ced070/Mahadev555/agno-agents-hub",
-    imageAlt: "GitHub link preview for the agno-agents-hub repository",
+    image: "/projects/agno-hub.png",
+    imageAlt: "Agno Hub agent orchestration dashboard",
     repository: `${github}/agno-agents-hub`,
     repositoryLabel: "View repository",
     description:
@@ -187,8 +187,8 @@ const personalProjects = [
   {
     title: "DocVision-RAG",
     subtitle: "Multimodal document search",
-    image: "https://opengraph.githubassets.com/ea9ac47463fc85a99cdee444528feca721f883ec789f203f33c698b52f61c355/Mahadev555/docvision-rag",
-    imageAlt: "GitHub link preview for the docvision-rag repository",
+    image: "/projects/docvision.png",
+    imageAlt: "DocVision-RAG multimodal document chat interface",
     repository: `${github}/docvision-rag`,
     repositoryLabel: "View repository",
     description:
@@ -202,8 +202,8 @@ const personalProjects = [
   {
     title: "ServiceNow MCP Server",
     subtitle: "Agent-ready ticket workflows",
-    image: "https://opengraph.githubassets.com/88d40f9a1da5978e81c0b70acb969c3acaf004c2316bdb3ae56268b72bce587a/Mahadev555/servicenow-mcp",
-    imageAlt: "GitHub link preview for the ServiceNow MCP repository",
+    image: "/projects/ServiceNow.png",
+    imageAlt: "ServiceNow MCP server SSE integration architecture",
     repository: `${github}/servicenow-mcp`,
     repositoryLabel: "View repository",
     description:
@@ -216,8 +216,8 @@ const personalProjects = [
   {
     title: "Ingress AI",
     subtitle: "Unified LLM gateway",
-    image: "https://opengraph.githubassets.com/61040350260dc38c20f717f514d44e59b38224028752f55ab92e4120ce3f476d/Mahadev555/ingress-ai",
-    imageAlt: "GitHub link preview for the Ingress AI repository",
+    image: "/projects/ingress.png",
+    imageAlt: "Ingress AI gateway usage dashboard",
     repository: `${github}/ingress-ai`,
     repositoryLabel: "View repository",
     description:
@@ -599,6 +599,8 @@ export default function Portfolio() {
   const [selectedCommand, setSelectedCommand] = useState(0);
   const paletteInput = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
+  const navigationLockRef = useRef(false);
+  const navigationUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -616,14 +618,22 @@ export default function Portfolio() {
   }, [theme]);
 
   const navigate = useCallback((view: View) => {
+    navigationLockRef.current = true;
+    if (navigationUnlockTimerRef.current) clearTimeout(navigationUnlockTimerRef.current);
     setActiveView(view);
     setPaletteOpen(false);
     setQuery("");
     editorRef.current?.querySelector<HTMLElement>(`#${view}`)?.scrollIntoView({
-      behavior: "smooth",
+      behavior: reduceMotion ? "auto" : "smooth",
       block: "start",
     });
-  }, []);
+    navigationUnlockTimerRef.current = setTimeout(
+      () => {
+        navigationLockRef.current = false;
+      },
+      reduceMotion ? 100 : 850,
+    );
+  }, [reduceMotion]);
 
   useEffect(() => {
     function onKeyDown(event: globalThis.KeyboardEvent) {
@@ -645,6 +655,7 @@ export default function Portfolio() {
     const root = editorRef.current;
     if (!root) return;
     const updateActiveSection = () => {
+      if (navigationLockRef.current) return;
       const marker = root.getBoundingClientRect().top + Math.min(100, root.clientHeight * 0.3);
       const sections = Array.from(root.querySelectorAll<HTMLElement>(".page-section"));
       const activeSection = sections.filter((section) => section.getBoundingClientRect().top <= marker).pop();
@@ -655,6 +666,10 @@ export default function Portfolio() {
     root.addEventListener("scroll", updateActiveSection, { passive: true });
     updateActiveSection();
     return () => root.removeEventListener("scroll", updateActiveSection);
+  }, []);
+
+  useEffect(() => () => {
+    if (navigationUnlockTimerRef.current) clearTimeout(navigationUnlockTimerRef.current);
   }, []);
 
   const filteredCommands = useMemo(
