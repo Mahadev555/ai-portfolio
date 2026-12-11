@@ -761,7 +761,6 @@ a { color: inherit; text-decoration: none; }
 :root[data-theme="light"] .palette-results button.current { color: #333333; background: #cce8ff; }
 :root[data-theme="light"] .palette-results code { color: #0000ff; }
 :root[data-theme="light"] .palette-hint { border-color: #e5e5e5; color: #616161; }
-
 /* =====================================================================
    MOTION & POLISH ADDITIONS
    Paste this at the very END of globals.css (it must come last so it
@@ -873,3 +872,114 @@ a { color: inherit; text-decoration: none; }
   .editor-scroll, .editor-scroll.is-switching { transition: none; }
   .project-card:hover, .personal-project-card:hover { transform: none; }
 }
+
+
+/* =====================================================================
+   VS CODE REALISM PASS  (keep this below everything above)
+   To undo the flat look only, delete the block marked "Flat look".
+   ===================================================================== */
+
+/* ---------- Real VS Code syntax colors ---------- */
+:root { --tk-kw: #569cd6; --tk-var: #9cdcfe; --tk-str: #ce9178; --tk-num: #b5cea8; --tk-com: #6a9955; --tk-fn: #dcdcaa; --tk-type: #4ec9b0; }
+:root[data-theme="light"] { --tk-kw: #0000ff; --tk-var: #001080; --tk-str: #a31515; --tk-num: #098658; --tk-com: #008000; --tk-fn: #795e26; --tk-type: #267f99; }
+.tk-kw { color: var(--tk-kw); } .tk-var { color: var(--tk-var); } .tk-str { color: var(--tk-str); }
+.tk-num { color: var(--tk-num); } .tk-com { color: var(--tk-com); font-style: italic; }
+
+/* Replace the beige accents with the editor's own colors */
+:root:not([data-theme="light"]) .tag, :root[data-theme="light"] .tag { color: var(--tk-var); }
+:root:not([data-theme="light"]) .skill-chip, :root[data-theme="light"] .skill-chip { color: var(--tk-var); }
+:root:not([data-theme="light"]) .personal-project-copy p.personal-project-subtitle,
+:root[data-theme="light"] .personal-project-copy p.personal-project-subtitle { color: var(--tk-type); }
+.skill-generic-logo, .contact-link svg, .terminal-path, .file-mark { color: var(--tk-kw); }
+.file-mark { border-color: var(--tk-kw); }
+.career-rail-fill { background: var(--accent); }
+.project-detail li::marker, .personal-project-copy li::marker { color: var(--accent); }
+:root[data-theme="light"] .skill-generic-logo { color: #0070c1; }
+:root:not([data-theme="light"]) .mobile-nav button.active { border-color: #007acc; background: #094771; color: #fff; }
+:root[data-theme="light"] .mobile-nav button.active { border-color: #007acc; background: #cce8ff; color: #333; }
+
+/* ---------- Flat look (real VS Code has no lift, glow or big radii) ---------- */
+.project-card, .personal-project-card, .project-detail, .career-card, .skill-group, .education-card,
+.contact-link, .stat { border-radius: 4px; }
+.button, .tag, .skill-chip { border-radius: 3px; }
+.project-card:hover, .personal-project-card:hover { transform: none; box-shadow: none; }
+.project-detail:not(.contact-form):hover, .education-card:hover, .skill-group:hover, .career-card:hover, .contact-link:hover { box-shadow: none; }
+:root .personal-project-card:hover, :root .project-detail:not(.contact-form):hover, :root .education-card:hover,
+:root .skill-group:hover, :root .career-card:hover, :root .contact-link:hover { border-color: var(--accent); }
+
+/* ---------- Type scale (VS Code UI is ~12-13px, not 8-10px) ---------- */
+.tab, .tree-file, .tree-section-title, .favorites a, .statusbar { font-size: 12px; }
+.tree-file { height: 26px; }
+.tree-root, .explorer-heading, .bottom-tabs button, .tag, .skill-chip, .stat span, .impact, .card-link,
+.section-bar button, .hero-location, .field, .mobile-nav button, .career-dates, .page-heading .eyebrow { font-size: 11px; }
+.hero .eyebrow { font-size: 12px; }
+.terminal { font-size: 11.5px; line-height: 1.5; }
+.project-card p, .project-detail p, .project-detail ul, .career-bullets, .personal-project-copy p,
+.education-card p, .contact-link, .contact-intro p, .field input, .field textarea { font-size: 12px; }
+.career-summary, .career-title p, .career-intro p, .personal-project-copy ul { font-size: 11.5px; }
+.personal-project-copy p.personal-project-subtitle, .contact-link small { font-size: 11px; }
+.project-card h3 { font-size: 13px; }
+.page-heading p { font-size: 13px; }
+.workspace { grid-template-rows: 42px minmax(0, 1fr) clamp(104px, 17vh, 150px) 25px; }
+.bottom-panels { height: 120px; flex: 0 0 120px; }
+@media (min-width: 901px) { .bottom-panels { height: auto; flex: none; } }
+
+/* ---------- Line-number gutter ---------- */
+.editor-content { position: relative; padding-left: 56px; }
+.gutter {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 56px; padding-right: 14px; overflow: hidden;
+  color: var(--subtle); font: 12px/22px var(--mono); text-align: right; white-space: pre;
+  user-select: none; pointer-events: none;
+}
+@media (max-width: 560px) {
+  .editor-content { padding-left: 34px; }
+  .gutter { width: 34px; padding-right: 6px; font-size: 10px; }
+}
+
+/* ---------- Breadcrumbs ---------- */
+.breadcrumbs {
+  display: flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 16px 0 56px;
+  color: var(--muted); font: 12px var(--sans); white-space: nowrap; overflow: hidden;
+}
+.breadcrumbs svg { opacity: .65; flex: 0 0 auto; }
+.crumb-file { color: var(--text); }
+@media (max-width: 900px) { .breadcrumbs { display: none; } }
+
+/* ---------- Tabs: close button appears on hover, like VS Code ---------- */
+.tab .tab-x { opacity: 0; transition: opacity .12s ease; }
+.tab.active .tab-x, .tab:hover .tab-x { opacity: 1; }
+
+/* ---------- Live status bar ---------- */
+.status-left { display: flex; align-items: stretch; align-self: stretch; }
+.status-item { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; }
+.status-button { border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
+.status-button:hover { background: #ffffff2e; }
+.status-right span { display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 560px) { .status-right span:nth-child(2), .status-right span:nth-child(3), .status-right span:nth-child(4) { display: none; } }
+
+/* ---------- Problems panel ---------- */
+.problem-row { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.problem-warn { color: #cca700; flex: 0 0 auto; }
+.problem-link { padding: 0; border: 0; color: var(--tk-kw); background: transparent; font: inherit; cursor: pointer; }
+.problem-link:hover { text-decoration: underline; }
+
+
+/* ---------- VS Code scrollbars and focus ring ---------- */
+.editor-scroll, .explorer, .terminal, .tabs { scrollbar-color: rgba(121, 121, 121, .45) transparent; }
+:root[data-theme="light"] .editor-scroll, :root[data-theme="light"] .explorer,
+:root[data-theme="light"] .terminal, :root[data-theme="light"] .tabs { scrollbar-color: rgba(100, 100, 100, .4) transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, .skill-chip:focus-visible {
+  outline: 1px solid #007fd4; outline-offset: 1px;
+}
+
+
+/* =====================================================================
+   FIT AT 100% ZOOM
+   ===================================================================== */
+/* Wider explorer so file names like personal-projects.tsx stay on one line */
+.workspace { grid-template-columns: 48px 236px minmax(0, 1fr); }
+@media (max-width: 1260px) { .workspace { grid-template-columns: 44px 212px minmax(0, 1fr); } }
+.tree-file { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Less chrome, more room for the page itself */
+.breadcrumbs { min-height: 22px; }
+.hero { min-height: min(440px, 60vh); }

@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  AlertTriangle,
   ArrowDownToLine,
   ArrowRight,
   Award,
@@ -41,6 +42,7 @@ import {
   UserRound,
   Workflow,
   X,
+  XCircle,
 } from "lucide-react";
 import Image from "next/image";
 import {
@@ -100,7 +102,7 @@ const featuredProjects = [
   {
     title: "Content Discovery Workflow",
     icon: Workflow,
-    color: "#b6ad9d",
+    color: "#569cd6",
     description:
       "Production content discovery workflow for an agentic recommendation platform, with optimized response time and measured search quality.",
     tags: ["LangChain", "Azure AI Search", "Cosmos DB"],
@@ -314,7 +316,7 @@ const skillGroups = [
   {
     label: "Retrieval & Evaluation",
     icon: Search,
-    color: "#b6ad9d",
+    color: "#569cd6",
     skills: [
       "RAG",
       "Embeddings & Vector Search",
@@ -376,7 +378,7 @@ const skillGroups = [
   {
     label: "Languages",
     icon: Braces,
-    color: "#b6ad9d",
+    color: "#569cd6",
     skills: ["Python", "JavaScript", "TypeScript", "SQL"],
   },
 ];
@@ -487,7 +489,7 @@ function SkillLogo({ name }: { name: string }) {
   if (brandIcon) {
     return (
       <svg className="skill-logo" viewBox="0 0 24 24" aria-hidden="true">
-        <path fill={brandIcon.hex === "000000" ? "#b6ad9d" : `#${brandIcon.hex}`} d={brandIcon.path} />
+        <path fill={brandIcon.hex === "000000" ? "#569cd6" : `#${brandIcon.hex}`} d={brandIcon.path} />
       </svg>
     );
   }
@@ -517,7 +519,7 @@ const terminalHelpOutput = [
 const BOOT_LINES = [
   { tag: "boot", text: "starting mahadev-portfolio workspace..." },
   { tag: "ok", text: `loaded ${views.length} pages, ${featuredProjects.length} featured projects, ${personalProjects.length} repositories` },
-  { tag: "ok", text: "command palette ready (Ctrl K)" },
+  { tag: "ok", text: "command palette ready (Ctrl K or Ctrl P)" },
   { tag: "tip", text: "press Tab to autocomplete. A few commands are not listed in help." },
 ];
 
@@ -667,6 +669,38 @@ function Typewriter({ text, start }: { text: string; start: boolean }) {
         <i className="type-cursor" />
       </span>
     </p>
+  );
+}
+
+const breadcrumbFolder: Record<View, string> = {
+  home: "about",
+  education: "about",
+  skills: "skills",
+  experience: "experience",
+  projects: "projects",
+  personal: "projects",
+  contact: "contact",
+};
+
+/** Editor line-number gutter: one number per 22px of content, scrolls with the page. */
+function Gutter() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [lines, setLines] = useState(160);
+
+  useEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (!parent) return;
+    const update = () => setLines(Math.max(40, Math.ceil(parent.scrollHeight / 22)));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className="gutter" ref={ref} aria-hidden="true">
+      {Array.from({ length: lines }, (_, index) => index + 1).join("\n")}
+    </div>
   );
 }
 
@@ -885,6 +919,7 @@ export default function Portfolio() {
   const paletteInput = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
+  const statusPosRef = useRef<HTMLSpanElement>(null);
   const terminalScrollRef = useRef<HTMLDivElement>(null);
   const commandLogRef = useRef<string[]>([]);
   const recallIndexRef = useRef(-1);
@@ -895,6 +930,8 @@ export default function Portfolio() {
   const motionOff = !!reduceMotion;
   const ready = !introVisible;
   const bootDone = !showBoot || bootCount >= BOOT_LINES.length;
+  const activeFile = views.find((view) => view.id === activeView) ?? views[0];
+  const activeLanguage = activeFile.file.endsWith(".tsx") ? "TypeScript JSX" : "Markdown";
 
   const heroMotion = (index: number) => ({
     variants: heroVariants,
@@ -965,10 +1002,25 @@ export default function Portfolio() {
     return () => clearInterval(interval);
   }, [ready, motionOff]);
 
-  useEffect(() => {
+  /* Keep the terminal pinned to the newest line (output, typing, tab switch, panel resize). */
+  const scrollTerminalToEnd = useCallback(() => {
     const element = terminalScrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [terminalHistory, bootCount, activeBottomTab]);
+  }, []);
+
+  useEffect(() => {
+    scrollTerminalToEnd();
+    const frame = requestAnimationFrame(scrollTerminalToEnd);
+    return () => cancelAnimationFrame(frame);
+  }, [terminalHistory, bootCount, bootDone, terminalInput, activeBottomTab, scrollTerminalToEnd]);
+
+  useEffect(() => {
+    const element = terminalScrollRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(scrollTerminalToEnd);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [activeBottomTab, scrollTerminalToEnd]);
 
   /* ----- Tab switching: quick cross-fade, then jump to the section ----- */
   const navigate = useCallback((view: View) => {
@@ -1000,7 +1052,7 @@ export default function Portfolio() {
 
   useEffect(() => {
     function onKeyDown(event: globalThis.KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      if ((event.ctrlKey || event.metaKey) && ["k", "p"].includes(event.key.toLowerCase())) {
         event.preventDefault();
         setPaletteOpen((open) => !open);
       }
@@ -1018,6 +1070,8 @@ export default function Portfolio() {
     const root = editorRef.current;
     if (!root) return;
     const updateActiveSection = () => {
+      const line = Math.floor(root.scrollTop / 22) + 1;
+      if (statusPosRef.current) statusPosRef.current.textContent = `Ln ${line}, Col 1`;
       if (navigationLockRef.current) return;
       const marker = root.getBoundingClientRect().top + Math.min(100, root.clientHeight * 0.3);
       const sections = Array.from(root.querySelectorAll<HTMLElement>(".page-section"));
@@ -1234,8 +1288,8 @@ export default function Portfolio() {
           <div className="explorer-heading">FAVORITES</div>
           <a href={resume} download><FileText size={13} color="#e78391" /> Resume.pdf</a>
           <a href={github} target="_blank" rel="noreferrer"><Github size={13} /> GitHub <ExternalLink size={10} /></a>
-          <a href={linkedin} target="_blank" rel="noreferrer"><ExternalLink size={13} color="#b6ad9d" /> LinkedIn <ExternalLink size={10} /></a>
-          <a href={`mailto:${email}`}><Mail size={13} color="#b6ad9d" /> Email Me <ExternalLink size={10} /></a>
+          <a href={linkedin} target="_blank" rel="noreferrer"><ExternalLink size={13} color="#569cd6" /> LinkedIn <ExternalLink size={10} /></a>
+          <a href={`mailto:${email}`}><Mail size={13} color="#569cd6" /> Email Me <ExternalLink size={10} /></a>
         </div>
       </aside>
 
@@ -1250,9 +1304,14 @@ export default function Portfolio() {
                   transition={{ type: "spring", stiffness: 520, damping: 40 }}
                 />
               )}
-              <view.icon size={12} /> {view.file} {activeView === view.id && <X className="tab-x" size={11} />}
+              <view.icon size={12} /> {view.file} <X className="tab-x" size={12} />
             </button>
           ))}
+        </div>
+        <div className="breadcrumbs" aria-label="Breadcrumbs">
+          <span>mahadev-portfolio</span><ChevronRight size={12} />
+          <span>{breadcrumbFolder[activeView]}</span><ChevronRight size={12} />
+          <span className="crumb-file">{activeFile.file}</span>
         </div>
         <nav className="mobile-nav" aria-label="Portfolio pages">
           {views.map((view) => (
@@ -1261,6 +1320,7 @@ export default function Portfolio() {
         </nav>
         <div className="editor-scroll" ref={editorRef}>
           <div className="editor-content">
+            <Gutter />
             <section id="home" className="page-section">
               <section className="hero" ref={heroRef} onMouseMove={onHeroMove}>
                 <motion.div className="hero-portrait" {...heroMotion(0)}>
@@ -1410,8 +1470,8 @@ export default function Portfolio() {
             <section id="education" className="page-section">
               <SectionHeading eyebrow="education-and-recognition" title="Education, awards & certifications" description="The foundations behind the systems I build today." />
               <div className="content-pad education-list">
-                <Reveal><article className="education-card"><h3><GraduationCap size={15} color="#b6ad9d" /> B.E. Computer Engineering</h3><p>Zeal College of Engineering and Research, Pune · 2020–2024 · CGPA 8.90/10</p></article></Reveal>
-                <Reveal delay={0.07}><article className="education-card"><h3><GraduationCap size={15} color="#b6ad9d" /> Higher Secondary Certificate</h3><p>SVM & Jr College of Science, Kudase, Sindhudurg · 2018–2020 · 77.23%</p></article></Reveal>
+                <Reveal><article className="education-card"><h3><GraduationCap size={15} color="#569cd6" /> B.E. Computer Engineering</h3><p>Zeal College of Engineering and Research, Pune · 2020–2024 · CGPA 8.90/10</p></article></Reveal>
+                <Reveal delay={0.07}><article className="education-card"><h3><GraduationCap size={15} color="#569cd6" /> Higher Secondary Certificate</h3><p>SVM & Jr College of Science, Kudase, Sindhudurg · 2018–2020 · 77.23%</p></article></Reveal>
                 <Reveal delay={0.14}><article className="education-card"><h3><Award size={15} color="#dcdcaa" /> Unstoppable Contributor Award · 2025–26</h3><p>Equations Work · Recognized for contributions to a production agentic AI project, including latency reduction, evaluation, and production defect resolution.</p></article></Reveal>
                 <Reveal delay={0.21}><article className="education-card"><h3><ShieldCheck size={15} color="#4ec9b0" /> Certifications</h3><p>Anthropic — Introduction to Model Context Protocol<br />DeepLearning.AI — LangChain for LLM Application Development (2024)</p></article></Reveal>
               </div>
@@ -1493,7 +1553,14 @@ export default function Portfolio() {
             </div>
           )}
           {activeBottomTab === "PROBLEMS" && (
-            <div className="terminal panel-empty" role="tabpanel"><span className="output-label">✓</span> No problems have been detected in this workspace.</div>
+            <div className="terminal" role="tabpanel">
+              <div className="problem-row">
+                <AlertTriangle size={13} className="problem-warn" />
+                <span>Open to opportunities: AI engineering and backend roles</span>
+                <button className="problem-link" onClick={() => navigate("contact")}>contact.md</button>
+              </div>
+              <div className="problem-row"><span className="output-label">✓</span> 0 errors</div>
+            </div>
           )}
           {activeBottomTab === "DEBUG CONSOLE" && (
             <div className="terminal panel-empty" role="tabpanel"><span className="prompt">Debug console</span> &nbsp; Waiting for a debug session to start...</div>
@@ -1508,8 +1575,20 @@ export default function Portfolio() {
       </section>
 
       <footer className="statusbar">
-        <span>⌁ main &nbsp;|&nbsp; Mahadev Manerikar</span>
-        <span className="status-right"><span>UTF-8</span><span>TypeScript JSX</span><span>Ln 1, Col 1</span><span>⎇ Pune, India</span></span>
+        <span className="status-left">
+          <span className="status-item"><GitBranch size={12} /> main</span>
+          <button className="status-item status-button" onClick={() => setActiveBottomTab("PROBLEMS")} title="Show problems">
+            <XCircle size={12} /> 0 <AlertTriangle size={12} /> 1
+          </button>
+        </span>
+        <span className="status-right">
+          <span ref={statusPosRef}>Ln 1, Col 1</span>
+          <span>Spaces: 2</span>
+          <span>UTF-8</span>
+          <span>LF</span>
+          <span>{activeLanguage}</span>
+          <span><MapPin size={11} /> Pune, India</span>
+        </span>
       </footer>
 
       <AnimatePresence>
