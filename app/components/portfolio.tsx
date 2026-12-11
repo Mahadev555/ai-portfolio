@@ -61,16 +61,18 @@ import {
   siSqlalchemy,
   siTypescript,
 } from "simple-icons";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, animate, motion, useInView, useReducedMotion, type Variants } from "framer-motion";
 import {
   FormEvent,
   KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 type View = "home" | "experience" | "projects" | "personal" | "skills" | "education" | "contact";
 
@@ -80,6 +82,9 @@ const email = "mahadevmanerikar@gmail.com";
 const phone = "+91 75883 73045";
 const resume = "https://drive.google.com/uc?export=download&id=1011Ux6wUpv64ZsXen868oc-OV8gLo9Gz";
 const formspreeEndpoint = "https://formspree.io/f/xnjqvrdg";
+
+const easeOut: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const HERO_EYEBROW = "AI Engineer\u00A0 | \u00A0Backend-focused developer";
 
 const views: { id: View; label: string; file: string; icon: typeof FileText }[] = [
   { id: "home", label: "Home", file: "me.md", icon: FileText },
@@ -376,6 +381,39 @@ const skillGroups = [
   },
 ];
 
+/**
+ * Hover / focus tooltips for the skill chips. Each line is written from what the
+ * rest of the site already says about that tool. Edit freely, and add or remove
+ * entries: chips without an entry simply have no tooltip.
+ */
+const skillUsage: Record<string, string> = {
+  "Agentic & Multi-Agent Systems": "Specialist-agent orchestration for incident analysis and ServiceNow automation.",
+  LangGraph: "Powers the specialist workflows in the Incident Automation Platform.",
+  LangChain: "Merged-agent architecture behind the Content Discovery Workflow (15s → 6s).",
+  MCP: "ServiceNow MCP server (stdio + SSE) and ServiceNow workflows in the incident platform.",
+  Agno: "agno-agents-hub: agents and teams configured in a database and run at request time.",
+  "Azure AI Foundry": "Three sales-coaching agents, plus agent workflows in production.",
+  RAG: "Enterprise Knowledge Assistant and the multimodal DocVision-RAG.",
+  "Embeddings & Vector Search": "Hybrid vector + keyword retrieval, and cosine search in DocVision-RAG.",
+  "Azure AI Search": "Hybrid retrieval across 1,000+ documents and search in Content Discovery.",
+  "LLM-as-a-Judge": "Part of agent evaluation and hallucination measurement.",
+  "Relevance & Groundedness": "Measuring search quality (hallucinations down from 8.2% to 2.2%).",
+  FastAPI: "APIs behind the incident platform and agno-agents-hub.",
+  WebSockets: "Live chat streaming in the incident platform.",
+  SSE: "Streaming agent runs in agno-agents-hub, DocVision-RAG, and the ServiceNow MCP server.",
+  PostgreSQL: "Zone-duration procedure in the real-time vehicle tracking project.",
+  "SQL Server": "Dynamics 365 + SQL Server workflows in the sales coaching assistant.",
+  "Cosmos DB": "Data layer for the Content Discovery Workflow.",
+  "Logic Apps": "Connected Dynamics 365 and SQL Server workflows.",
+  "Azure Functions": "Automated document ingestion and index updates.",
+  "Blob Storage": "Document storage behind the automated ingestion pipeline.",
+  Docker: "Used in the Property Intelligence Platform.",
+  "Azure DevOps CI/CD": "Used in the Property Intelligence Platform.",
+  Splunk: "Splunk signals feeding the Continuum Control Plane.",
+  "Azure Application Insights": "Observability for the Content Discovery Workflow.",
+  "Cost & Latency Tracing": "Per-agent cost tracking in the Content Discovery Workflow.",
+};
+
 const skillBrandIcons: Record<string, SimpleIcon> = {
   LangGraph: siLanggraph,
   LangChain: siLangchain,
@@ -475,6 +513,40 @@ const terminalHelpOutput = [
   "Available: help, clear, " + commands.map(({ label }) => label).join(", "),
 ];
 
+/* Terminal: boot sequence, tab-completion targets, and hidden commands */
+const BOOT_LINES = [
+  { tag: "boot", text: "starting mahadev-portfolio workspace..." },
+  { tag: "ok", text: `loaded ${views.length} pages, ${featuredProjects.length} featured projects, ${personalProjects.length} repositories` },
+  { tag: "ok", text: "command palette ready (Ctrl K)" },
+  { tag: "tip", text: "press Tab to autocomplete. A few commands are not listed in help." },
+];
+
+const completionTargets = ["help", "clear", ...commands.map(({ label }) => label)];
+
+type HiddenCommand = { output: string[]; view?: View };
+const hiddenCommands = new Map<string, HiddenCommand>([
+  [
+    "hire-me",
+    {
+      output: ["Great call. Here is how to reach me:", `  email  ${email}`, "Opening the contact form..."],
+      view: "contact",
+    },
+  ],
+  [
+    "coffee",
+    {
+      output: [
+        "   ) )",
+        "  ( (",
+        " .-----.",
+        " |     |]   one hot coffee, coming up",
+        " '-----'",
+        "Let's talk over one. Type /hire-me.",
+      ],
+    },
+  ],
+]);
+
 function getExperienceDuration(date: Date): string {
   const startYear = 2024;
   const startMonth = 2;
@@ -487,6 +559,117 @@ function getExperienceDuration(date: Date): string {
   return `${years} ${years === 1 ? "year" : "years"} ${months} ${months === 1 ? "month" : "months"}`;
 }
 
+/* ---------- Motion helpers ---------- */
+
+/** Fade + slide up when scrolled into view. Use `delay` (e.g. index * 0.08) to stagger cards. */
+function Reveal({
+  children,
+  delay = 0,
+  y = 18,
+}: {
+  children: ReactNode;
+  delay?: number;
+  y?: number;
+}) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <motion.div
+      className="reveal"
+      initial={reduceMotion ? false : { opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: reduceMotion ? 0 : 0.5, delay: reduceMotion ? 0 : delay, ease: easeOut }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** Counts every number inside `text` up from 0 once it is visible and `start` is true. */
+function CountUpText({
+  text,
+  start,
+  delay = 0,
+  duration = 1.4,
+}: {
+  text: string;
+  start: boolean;
+  delay?: number;
+  duration?: number;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const inView = useInView(ref, { once: true, amount: 0.6 });
+  const reduceMotion = !!useReducedMotion();
+  // Starts at 1 so server-rendered HTML (and crawlers) see the real numbers.
+  const [progress, setProgress] = useState(1);
+  const [finished, setFinished] = useState(false);
+
+  useEffect(() => {
+    setProgress(reduceMotion ? 1 : 0);
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    if (!start || !inView || reduceMotion || finished) return;
+    const controls = animate(0, 1, {
+      duration,
+      delay,
+      ease: easeOut,
+      onUpdate: setProgress,
+      onComplete: () => {
+        setProgress(1);
+        setFinished(true);
+      },
+    });
+    return () => controls.stop();
+  }, [start, inView, reduceMotion, finished, duration, delay]);
+
+  const display = text
+    .split(/(\d+)/)
+    .map((part) => (/^\d+$/.test(part) ? String(Math.round(Number(part) * progress)) : part))
+    .join("");
+
+  return <strong ref={ref}>{display}</strong>;
+}
+
+/** Types `text` out with a blinking block cursor. Reserves its final size so nothing jumps. */
+function Typewriter({ text, start }: { text: string; start: boolean }) {
+  const reduceMotion = !!useReducedMotion();
+  // Starts full so server-rendered HTML contains the real text.
+  const [count, setCount] = useState(text.length);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setCount(text.length);
+      return;
+    }
+    setCount(0);
+    if (!start) return;
+    let index = 0;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const timer = setTimeout(() => {
+      interval = setInterval(() => {
+        index += 1;
+        setCount(index);
+        if (index >= text.length && interval) clearInterval(interval);
+      }, 34);
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      if (interval) clearInterval(interval);
+    };
+  }, [start, reduceMotion, text]);
+
+  return (
+    <p className="eyebrow type-line" aria-label={text}>
+      <span className="type-ghost" aria-hidden="true">{text}</span>
+      <span aria-hidden="true">
+        {text.slice(0, count)}
+        <i className="type-cursor" />
+      </span>
+    </p>
+  );
+}
+
 function SectionHeading({
   eyebrow,
   title,
@@ -496,12 +679,19 @@ function SectionHeading({
   title: string;
   description: string;
 }) {
+  const reduceMotion = useReducedMotion();
   return (
-    <div className="page-heading">
+    <motion.div
+      className="page-heading"
+      initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.4 }}
+      transition={{ duration: reduceMotion ? 0 : 0.45, ease: easeOut }}
+    >
       <div className="eyebrow">{"// "}{eyebrow}</div>
       <h1>{title}</h1>
       <p>{description}</p>
-    </div>
+    </motion.div>
   );
 }
 
@@ -514,6 +704,88 @@ function Tags({ values }: { values: string[] }) {
         </span>
       ))}
     </div>
+  );
+}
+
+/** Skill groups: each chip pops in one by one; chips with a usage note get a tooltip. */
+function SkillGroups() {
+  const reduceMotion = useReducedMotion();
+  const [tip, setTip] = useState<{ text: string; x: number; y: number; below: boolean } | null>(null);
+
+  const showTip = useCallback((element: HTMLElement, text: string) => {
+    const rect = element.getBoundingClientRect();
+    const half = 124;
+    const x = Math.min(Math.max(rect.left + rect.width / 2, half + 8), window.innerWidth - half - 8);
+    const below = rect.top < 72;
+    setTip({ text, x, y: below ? rect.bottom : rect.top, below });
+  }, []);
+  const hideTip = useCallback(() => setTip(null), []);
+
+  useEffect(() => {
+    if (!tip) return;
+    // The editor scrolls inside its own container, so listen in the capture phase.
+    window.addEventListener("scroll", hideTip, true);
+    return () => window.removeEventListener("scroll", hideTip, true);
+  }, [tip, hideTip]);
+
+  return (
+    <>
+      {skillGroups.map((group, groupIndex) => {
+        const Icon = group.icon;
+        return (
+          <Reveal key={group.label} delay={(groupIndex % 2) * 0.08}>
+            <section className="skill-group">
+              <h3 style={{ color: group.color }}><Icon size={15} /> {group.label}</h3>
+              <div className="skill-list">
+                {group.skills.map((skill, skillIndex) => {
+                  const usage = skillUsage[skill];
+                  return (
+                    <motion.span
+                      className={`skill-chip${usage ? " has-tip" : ""}`}
+                      key={skill}
+                      tabIndex={usage ? 0 : undefined}
+                      initial={reduceMotion ? false : { opacity: 0, scale: 0.6 }}
+                      whileInView={{
+                        opacity: 1,
+                        scale: 1,
+                        transition: {
+                          type: "spring",
+                          stiffness: 520,
+                          damping: 24,
+                          delay: reduceMotion ? 0 : 0.12 + Math.min(skillIndex, 12) * 0.035,
+                        },
+                      }}
+                      viewport={{ once: true, amount: 0.6 }}
+                      whileHover={usage ? { y: -2, transition: { type: "spring", stiffness: 500, damping: 30, delay: 0 } } : undefined}
+                      onMouseEnter={usage ? (event) => showTip(event.currentTarget, usage) : undefined}
+                      onMouseLeave={usage ? hideTip : undefined}
+                      onFocus={usage ? (event) => showTip(event.currentTarget, usage) : undefined}
+                      onBlur={usage ? hideTip : undefined}
+                    >
+                      <SkillLogo name={skill} />
+                      {skill}
+                    </motion.span>
+                  );
+                })}
+              </div>
+            </section>
+          </Reveal>
+        );
+      })}
+      {tip &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className={`skill-tooltip${tip.below ? " below" : ""}`}
+            role="tooltip"
+            style={{ left: tip.x, top: tip.y }}
+            key={tip.text}
+          >
+            {tip.text}
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
@@ -584,24 +856,52 @@ function ContactForm() {
   );
 }
 
+const heroVariants: Variants = {
+  hidden: { opacity: 0, y: 16 },
+  show: (index: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.55, delay: 0.1 + index * 0.09, ease: easeOut },
+  }),
+};
+
 export default function Portfolio() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [experienceDuration, setExperienceDuration] = useState("...");
+  // "2+ years" is always true and safe to server-render; the exact value replaces it on mount.
+  const [experienceDuration, setExperienceDuration] = useState("2+ years");
   const [activeView, setActiveView] = useState<View>("home");
   const [activeBottomTab, setActiveBottomTab] = useState<BottomTab>("TERMINAL");
   const [terminalInput, setTerminalInput] = useState("");
   const [terminalHistory, setTerminalHistory] = useState<TerminalEntry[]>([
     { command: "help", output: terminalHelpOutput },
   ]);
+  const [bootCount, setBootCount] = useState(BOOT_LINES.length);
+  const [showBoot, setShowBoot] = useState(true);
+  const [introVisible, setIntroVisible] = useState(true);
   const [openSections, setOpenSections] = useState<string[]>(["about", "experience", "projects", "skills", "contact"]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedCommand, setSelectedCommand] = useState(0);
   const paletteInput = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const terminalScrollRef = useRef<HTMLDivElement>(null);
+  const commandLogRef = useRef<string[]>([]);
+  const recallIndexRef = useRef(-1);
   const navigationLockRef = useRef(false);
   const navigationUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const switchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reduceMotion = useReducedMotion();
+  const motionOff = !!reduceMotion;
+  const ready = !introVisible;
+  const bootDone = !showBoot || bootCount >= BOOT_LINES.length;
+
+  const heroMotion = (index: number) => ({
+    variants: heroVariants,
+    custom: index,
+    initial: motionOff ? "show" : "hidden",
+    animate: ready ? "show" : "hidden",
+  });
 
   useEffect(() => {
     setExperienceDuration(getExperienceDuration(new Date()));
@@ -617,23 +917,86 @@ export default function Portfolio() {
     window.localStorage.setItem("portfolio-theme-v2", theme);
   }, [theme]);
 
+  /* ----- Intro: quick "opening workspace" screen, skippable, once per browser session ----- */
+  const finishIntro = useCallback(() => {
+    try {
+      window.sessionStorage.setItem("portfolio-intro-seen", "1");
+    } catch {
+      /* storage unavailable: the intro simply plays again next time */
+    }
+    setIntroVisible(false);
+  }, []);
+
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = window.sessionStorage.getItem("portfolio-intro-seen") === "1";
+    } catch {
+      /* ignore */
+    }
+    if (seen || motionOff) setIntroVisible(false);
+  }, [motionOff]);
+
+  useEffect(() => {
+    if (!introVisible) return;
+    const timer = setTimeout(finishIntro, 700);
+    const skip = () => finishIntro();
+    window.addEventListener("keydown", skip);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", skip);
+    };
+  }, [introVisible, finishIntro]);
+
+  /* ----- Terminal boot sequence (starts once the intro is gone) ----- */
+  useEffect(() => {
+    if (motionOff) {
+      setBootCount(BOOT_LINES.length);
+      return;
+    }
+    setBootCount(0);
+    if (!ready) return;
+    let index = 0;
+    const interval = setInterval(() => {
+      index += 1;
+      setBootCount(index);
+      if (index >= BOOT_LINES.length) clearInterval(interval);
+    }, 300);
+    return () => clearInterval(interval);
+  }, [ready, motionOff]);
+
+  useEffect(() => {
+    const element = terminalScrollRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [terminalHistory, bootCount, activeBottomTab]);
+
+  /* ----- Tab switching: quick cross-fade, then jump to the section ----- */
   const navigate = useCallback((view: View) => {
     navigationLockRef.current = true;
     if (navigationUnlockTimerRef.current) clearTimeout(navigationUnlockTimerRef.current);
+    if (switchTimerRef.current) clearTimeout(switchTimerRef.current);
     setActiveView(view);
     setPaletteOpen(false);
     setQuery("");
-    editorRef.current?.querySelector<HTMLElement>(`#${view}`)?.scrollIntoView({
-      behavior: reduceMotion ? "auto" : "smooth",
-      block: "start",
-    });
+
+    const root = editorRef.current;
+    const jump = () => {
+      root?.querySelector<HTMLElement>(`#${view}`)?.scrollIntoView({ behavior: "auto", block: "start" });
+      root?.classList.remove("is-switching");
+    };
+    if (!root || motionOff) {
+      jump();
+    } else {
+      root.classList.add("is-switching");
+      switchTimerRef.current = setTimeout(jump, 90);
+    }
     navigationUnlockTimerRef.current = setTimeout(
       () => {
         navigationLockRef.current = false;
       },
-      reduceMotion ? 100 : 850,
+      motionOff ? 100 : 450,
     );
-  }, [reduceMotion]);
+  }, [motionOff]);
 
   useEffect(() => {
     function onKeyDown(event: globalThis.KeyboardEvent) {
@@ -670,6 +1033,7 @@ export default function Portfolio() {
 
   useEffect(() => () => {
     if (navigationUnlockTimerRef.current) clearTimeout(navigationUnlockTimerRef.current);
+    if (switchTimerRef.current) clearTimeout(switchTimerRef.current);
   }, []);
 
   const filteredCommands = useMemo(
@@ -695,14 +1059,69 @@ export default function Portfolio() {
     }
   }
 
+  /* ----- Hero spotlight follows the pointer (CSS does the smoothing) ----- */
+  function onHeroMove(event: React.MouseEvent<HTMLElement>) {
+    if (motionOff) return;
+    const hero = heroRef.current;
+    if (!hero) return;
+    const rect = hero.getBoundingClientRect();
+    hero.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+    hero.style.setProperty("--my", `${event.clientY - rect.top}px`);
+  }
+
+  /* ----- Terminal: autocomplete, history recall, hidden commands ----- */
+  function autocompleteTerminal() {
+    const typed = terminalInput.trim().toLowerCase();
+    if (!typed) return;
+    const matches = completionTargets.filter(
+      (target) => target.startsWith(typed) || target.replace(/^\//, "").startsWith(typed),
+    );
+    if (matches.length === 0) return;
+    if (matches.length === 1) {
+      setTerminalInput(matches[0]);
+      return;
+    }
+    const prefix = matches.reduce((a, b) => {
+      let i = 0;
+      while (i < a.length && a[i] === b[i]) i += 1;
+      return a.slice(0, i);
+    });
+    if (prefix.length > typed.length) {
+      setTerminalInput(prefix);
+      return;
+    }
+    setTerminalHistory((history) => [...history, { command: terminalInput, output: [matches.join("   ")] }]);
+  }
+
+  function onTerminalKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Tab") {
+      event.preventDefault();
+      autocompleteTerminal();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const log = commandLogRef.current;
+      if (!log.length) return;
+      recallIndexRef.current = Math.min(recallIndexRef.current + 1, log.length - 1);
+      setTerminalInput(log[log.length - 1 - recallIndexRef.current]);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const log = commandLogRef.current;
+      recallIndexRef.current = Math.max(recallIndexRef.current - 1, -1);
+      setTerminalInput(recallIndexRef.current === -1 ? "" : log[log.length - 1 - recallIndexRef.current]);
+    }
+  }
+
   function onTerminalSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const command = terminalInput.trim();
     if (!command) return;
 
+    commandLogRef.current.push(command);
+    recallIndexRef.current = -1;
     setTerminalInput("");
     if (command.toLowerCase() === "clear") {
       setTerminalHistory([]);
+      setShowBoot(false);
       return;
     }
 
@@ -711,6 +1130,13 @@ export default function Portfolio() {
         ...history,
         { command, output: terminalHelpOutput },
       ]);
+      return;
+    }
+
+    const hidden = hiddenCommands.get(command.toLowerCase().replace(/^\//, "").replace(/\s+/g, "-"));
+    if (hidden) {
+      setTerminalHistory((history) => [...history, { command, output: hidden.output }]);
+      if (hidden.view) navigate(hidden.view);
       return;
     }
 
@@ -817,6 +1243,13 @@ export default function Portfolio() {
         <div className="tabs" role="tablist" aria-label="Open portfolio pages">
           {views.map((view) => (
             <button className={`tab ${activeView === view.id ? "active" : ""}`} key={view.id} role="tab" aria-selected={activeView === view.id} onClick={() => navigate(view.id)}>
+              {activeView === view.id && (
+                <motion.span
+                  className="tab-indicator"
+                  layoutId="tab-indicator"
+                  transition={{ type: "spring", stiffness: 520, damping: 40 }}
+                />
+              )}
               <view.icon size={12} /> {view.file} {activeView === view.id && <X className="tab-x" size={11} />}
             </button>
           ))}
@@ -829,27 +1262,34 @@ export default function Portfolio() {
         <div className="editor-scroll" ref={editorRef}>
           <div className="editor-content">
             <section id="home" className="page-section">
-              <section className="hero">
-                <div className="hero-portrait">
+              <section className="hero" ref={heroRef} onMouseMove={onHeroMove}>
+                <motion.div className="hero-portrait" {...heroMotion(0)}>
                   <Image src="/me-ai1.png" alt="Illustrated portrait of Mahadev Manerikar" fill priority sizes="(max-width: 560px) 110px, (max-width: 900px) 180px, 320px" />
-                </div>
+                </motion.div>
                 <div className="hero-content">
-                  <p className="eyebrow">AI Engineer&nbsp; | &nbsp;Backend-focused developer</p>
-                  <h1><span>Hi, I’m</span><span className="hero-name">Mahadev<br />Manerikar</span></h1>
-                  <p className="hero-lead">I build <strong>production-grade AI systems</strong>, multi-agent platforms, and scalable backend APIs on Azure.</p>
-                  <p className="hero-location"><MapPin size={12} /> Pune, India <span>·</span> Open to opportunities</p>
-                  <div className="hero-actions">
+                  <Typewriter text={HERO_EYEBROW} start={ready} />
+                  <motion.h1 {...heroMotion(1)}><span>Hi, I’m</span><span className="hero-name">Mahadev<br />Manerikar</span></motion.h1>
+                  <motion.p className="hero-lead" {...heroMotion(2)}>I build <strong>production-grade AI systems</strong>, multi-agent platforms, and scalable backend APIs on Azure.</motion.p>
+                  <motion.p className="hero-location" {...heroMotion(3)}><MapPin size={12} /> Pune, India <span>·</span> Open to opportunities</motion.p>
+                  <motion.div className="hero-actions" {...heroMotion(4)}>
                     <button className="button primary" onClick={() => navigate("projects")}>Explore work <ArrowRight size={13} /></button>
                     <a className="button" href={resume} target="_blank" rel="noreferrer"><ArrowDownToLine size={13} /> Download resume</a>
                     <a className="button" href={github} target="_blank" rel="noreferrer" aria-label="GitHub"><Github size={14} /></a>
                     <a className="button" href={linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn"><Linkedin size={14} /></a>
-                  </div>
+                  </motion.div>
                 </div>
                 <div className="stats">
-                  <div className="stat"><strong>{experienceDuration}</strong><span>Building since Mar 2024</span></div>
-                  <div className="stat"><strong>2K+</strong><span>Documents ingested</span></div>
-                  <div className="stat"><strong>60%</strong><span>Latency reduction · 15s to 6s</span></div>
-                  <div className="stat"><strong>Azure</strong><span>Production cloud</span></div>
+                  {[
+                    { value: experienceDuration, label: "Building since Mar 2024" },
+                    { value: "2K+", label: "Documents ingested" },
+                    { value: "60%", label: "Latency reduction · 15s to 6s" },
+                    { value: "Azure", label: "Production cloud" },
+                  ].map((stat, index) => (
+                    <motion.div className="stat" key={stat.label} {...heroMotion(5 + index * 0.6)}>
+                      <CountUpText text={stat.value} start={ready} delay={0.45 + index * 0.1} />
+                      <span>{stat.label}</span>
+                    </motion.div>
+                  ))}
                 </div>
               </section>
               <div className="section-bar">
@@ -857,17 +1297,19 @@ export default function Portfolio() {
                 <button onClick={() => navigate("projects")}>Explore work <ArrowRight size={12} /></button>
               </div>
               <div className="project-grid">
-                {featuredProjects.map((project) => {
+                {featuredProjects.map((project, index) => {
                   const Icon = project.icon;
                   return (
-                    <article className="project-card" key={project.title}>
-                      <div className="project-icon" style={{ color: project.color, backgroundColor: `${project.color}12` }}><Icon size={17} /></div>
-                      <h3>{project.title}</h3>
-                      <p>{project.description}</p>
-                      <Tags values={project.tags} />
-                      <div className="impact"><Activity size={11} />{project.impact}</div>
-                      <button className="card-link" onClick={() => navigate(project.view)}>Open details <ArrowRight size={11} /></button>
-                    </article>
+                    <Reveal key={project.title} delay={(index % 2) * 0.08}>
+                      <article className="project-card" style={{ "--glow": project.color } as React.CSSProperties}>
+                        <div className="project-icon" style={{ color: project.color, backgroundColor: `${project.color}12` }}><Icon size={17} /></div>
+                        <h3>{project.title}</h3>
+                        <p>{project.description}</p>
+                        <Tags values={project.tags} />
+                        <div className="impact"><Activity size={11} />{project.impact}</div>
+                        <button className="card-link" onClick={() => navigate(project.view)}>Open details <ArrowRight size={11} /></button>
+                      </article>
+                    </Reveal>
                   );
                 })}
               </div>
@@ -876,22 +1318,7 @@ export default function Portfolio() {
             <section id="skills" className="page-section">
               <SectionHeading eyebrow="toolbox" title="Technical stack" description="The tools I use to design, build, evaluate, and operate production AI and backend systems." />
               <div className="content-pad skill-groups">
-                {skillGroups.map((group) => {
-                  const Icon = group.icon;
-                  return (
-                    <section className="skill-group" key={group.label}>
-                      <h3 style={{ color: group.color }}><Icon size={15} /> {group.label}</h3>
-                      <div className="skill-list">
-                        {group.skills.map((skill) => (
-                          <span className="skill-chip" key={skill}>
-                            <SkillLogo name={skill} />
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </section>
-                  );
-                })}
+                <SkillGroups />
               </div>
             </section>
 
@@ -943,11 +1370,13 @@ export default function Portfolio() {
               <SectionHeading eyebrow="professional-projects" title="Equations Work projects" description="Selected AI and software projects delivered as part of my professional experience." />
               <div className="content-pad project-list">
                 {workProjects.map((project) => (
-                  <article className="project-detail" key={project.title}>
-                    <h3>{project.title}</h3><p>{project.description}</p>
-                    <ul>{project.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>
-                    <Tags values={project.tags} />
-                  </article>
+                  <Reveal key={project.title}>
+                    <article className="project-detail">
+                      <h3>{project.title}</h3><p>{project.description}</p>
+                      <ul>{project.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>
+                      <Tags values={project.tags} />
+                    </article>
+                  </Reveal>
                 ))}
                 <button className="button personal-projects-link" onClick={() => navigate("personal")}>View my personal projects <ArrowRight size={13} /></button>
               </div>
@@ -956,22 +1385,24 @@ export default function Portfolio() {
             <section id="personal" className="page-section">
               <SectionHeading eyebrow="independent-work" title="Personal projects" description="Independent builds and experiments. Open a repository to explore the code." />
               <div className="content-pad personal-project-grid">
-                {personalProjects.map((project) => (
-                  <article className="personal-project-card" key={project.title}>
-                    <a className="personal-project-cover" href={project.repository} target="_blank" rel="noreferrer" aria-label={`Open ${project.repositoryLabel}`}>
-                      <Image src={project.image} alt={project.imageAlt} width={1200} height={600} unoptimized />
-                    </a>
-                    <div className="personal-project-copy">
-                      <h2>{project.title}</h2>
-                      <p className="personal-project-subtitle">{project.subtitle}</p>
-                      <p>{project.description}</p>
-                      <ul>{project.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>
-                      <Tags values={project.tags} />
-                      <a className="button github-project-link" href={project.repository} target="_blank" rel="noreferrer">
-                        <Github size={13} /> {project.repositoryLabel} <ExternalLink size={11} />
+                {personalProjects.map((project, index) => (
+                  <Reveal key={project.title} delay={(index % 2) * 0.08}>
+                    <article className="personal-project-card">
+                      <a className="personal-project-cover" href={project.repository} target="_blank" rel="noreferrer" aria-label={`Open ${project.repositoryLabel}`}>
+                        <Image src={project.image} alt={project.imageAlt} width={1200} height={600} unoptimized />
                       </a>
-                    </div>
-                  </article>
+                      <div className="personal-project-copy">
+                        <h2>{project.title}</h2>
+                        <p className="personal-project-subtitle">{project.subtitle}</p>
+                        <p>{project.description}</p>
+                        <ul>{project.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>
+                        <Tags values={project.tags} />
+                        <a className="button github-project-link" href={project.repository} target="_blank" rel="noreferrer">
+                          <Github size={13} /> {project.repositoryLabel} <ExternalLink size={11} />
+                        </a>
+                      </div>
+                    </article>
+                  </Reveal>
                 ))}
               </div>
             </section>
@@ -979,28 +1410,30 @@ export default function Portfolio() {
             <section id="education" className="page-section">
               <SectionHeading eyebrow="education-and-recognition" title="Education, awards & certifications" description="The foundations behind the systems I build today." />
               <div className="content-pad education-list">
-                <article className="education-card"><h3><GraduationCap size={15} color="#b6ad9d" /> B.E. Computer Engineering</h3><p>Zeal College of Engineering and Research, Pune · 2020–2024 · CGPA 8.90/10</p></article>
-                <article className="education-card"><h3><GraduationCap size={15} color="#b6ad9d" /> Higher Secondary Certificate</h3><p>SVM & Jr College of Science, Kudase, Sindhudurg · 2018–2020 · 77.23%</p></article>
-                <article className="education-card"><h3><Award size={15} color="#dcdcaa" /> Unstoppable Contributor Award · 2025–26</h3><p>Equations Work · Recognized for contributions to a production agentic AI project, including latency reduction, evaluation, and production defect resolution.</p></article>
-                <article className="education-card"><h3><ShieldCheck size={15} color="#4ec9b0" /> Certifications</h3><p>Anthropic — Introduction to Model Context Protocol<br />DeepLearning.AI — LangChain for LLM Application Development (2024)</p></article>
+                <Reveal><article className="education-card"><h3><GraduationCap size={15} color="#b6ad9d" /> B.E. Computer Engineering</h3><p>Zeal College of Engineering and Research, Pune · 2020–2024 · CGPA 8.90/10</p></article></Reveal>
+                <Reveal delay={0.07}><article className="education-card"><h3><GraduationCap size={15} color="#b6ad9d" /> Higher Secondary Certificate</h3><p>SVM & Jr College of Science, Kudase, Sindhudurg · 2018–2020 · 77.23%</p></article></Reveal>
+                <Reveal delay={0.14}><article className="education-card"><h3><Award size={15} color="#dcdcaa" /> Unstoppable Contributor Award · 2025–26</h3><p>Equations Work · Recognized for contributions to a production agentic AI project, including latency reduction, evaluation, and production defect resolution.</p></article></Reveal>
+                <Reveal delay={0.21}><article className="education-card"><h3><ShieldCheck size={15} color="#4ec9b0" /> Certifications</h3><p>Anthropic — Introduction to Model Context Protocol<br />DeepLearning.AI — LangChain for LLM Application Development (2024)</p></article></Reveal>
               </div>
             </section>
 
             <section id="contact" className="page-section">
               <SectionHeading eyebrow="contact" title="Let’s build something that ships." description="Open to AI engineering and backend opportunities. Send a note or connect through one of the links." />
               <div className="content-pad contact-layout">
-                <ContactForm />
-                <div className="contact-links">
-                  <div className="contact-intro">
-                    <h2>Let’s build something amazing</h2>
-                    <p>Interested in collaborating on an AI project, have questions about my work, or want to discuss technology? Feel free to reach out.</p>
+                <Reveal><ContactForm /></Reveal>
+                <Reveal delay={0.1}>
+                  <div className="contact-links">
+                    <div className="contact-intro">
+                      <h2>Let’s build something amazing</h2>
+                      <p>Interested in collaborating on an AI project, have questions about my work, or want to discuss technology? Feel free to reach out.</p>
+                    </div>
+                    <a className="contact-link" href={`mailto:${email}`}><Mail size={15} /><span><small>EMAIL</small>{email}</span></a>
+                    <a className="contact-link" href="tel:+917588373045"><Phone size={15} /><span><small>PHONE</small>{phone}</span></a>
+                    <a className="contact-link" href={linkedin} target="_blank" rel="noreferrer"><ExternalLink size={15} /><span><small>LINKEDIN</small>mahadev-manerikar</span></a>
+                    <a className="contact-link" href={github} target="_blank" rel="noreferrer"><Github size={15} /><span><small>GITHUB</small>mahadev555</span></a>
+                    <div className="contact-link"><MapPin size={15} /><span><small>LOCATION</small>Pune, India</span></div>
                   </div>
-                  <a className="contact-link" href={`mailto:${email}`}><Mail size={15} /><span><small>EMAIL</small>{email}</span></a>
-                  <a className="contact-link" href="tel:+917588373045"><Phone size={15} /><span><small>PHONE</small>{phone}</span></a>
-                  <a className="contact-link" href={linkedin} target="_blank" rel="noreferrer"><ExternalLink size={15} /><span><small>LINKEDIN</small>mahadev-manerikar</span></a>
-                  <a className="contact-link" href={github} target="_blank" rel="noreferrer"><Github size={15} /><span><small>GITHUB</small>mahadev555</span></a>
-                  <div className="contact-link"><MapPin size={15} /><span><small>LOCATION</small>Pune, India</span></div>
-                </div>
+                </Reveal>
               </div>
             </section>
           </div>
@@ -1023,12 +1456,17 @@ export default function Portfolio() {
             ))}
           </div>
           {activeBottomTab === "TERMINAL" && (
-            <div className="terminal" role="tabpanel" aria-label="Portfolio command terminal">
+            <div className="terminal" ref={terminalScrollRef} role="tabpanel" aria-label="Portfolio command terminal">
               <div className="terminal-history" aria-live="polite">
-                {terminalHistory.map((entry, index) => (
+                {showBoot && BOOT_LINES.slice(0, bootCount).map((line, index) => (
+                  <div className="terminal-output boot-line" key={`boot-${index}`}>
+                    <span className="output-label">[{line.tag}]</span> {line.text}
+                  </div>
+                ))}
+                {bootDone && terminalHistory.map((entry, index) => (
                   <div key={`${index}-${entry.command}`}>
                     <div><span className="prompt">mahadev@portfolio</span>:<span className="terminal-path">~</span>$ {entry.command}</div>
-                    {entry.output.map((line) => <div className="terminal-output" key={line}>{line}</div>)}
+                    {entry.output.map((line, lineIndex) => <div className="terminal-output" key={lineIndex}>{line}</div>)}
                   </div>
                 ))}
               </div>
@@ -1039,6 +1477,7 @@ export default function Portfolio() {
                   id="terminal-command"
                   value={terminalInput}
                   onChange={(event) => setTerminalInput(event.target.value)}
+                  onKeyDown={onTerminalKeyDown}
                   aria-label="Enter a portfolio command"
                   autoComplete="off"
                   spellCheck={false}
@@ -1088,6 +1527,27 @@ export default function Portfolio() {
               </div>
               <div className="palette-hint">↑↓ navigate &nbsp; ENTER open &nbsp; ESC close</div>
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {introVisible && (
+          <motion.div
+            className="intro-overlay"
+            key="intro"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            onClick={finishIntro}
+            role="status"
+            aria-label="Opening workspace"
+          >
+            <div className="intro-box">
+              <div className="intro-line"><span className="intro-prompt">&gt;</span> opening workspace <strong>mahadev-portfolio</strong>...</div>
+              <div className="intro-bar" aria-hidden="true"><span /></div>
+              <div className="intro-hint">Click or press any key to skip</div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
